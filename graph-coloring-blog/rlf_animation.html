@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RLF Graph Coloring — Step by Step</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Georgia', serif;
+    background: #0f1b3d;
+    color: #f7f5f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    color: #e8a33d;
+    text-align: center;
+    margin-bottom: 6px;
+    letter-spacing: 0.02em;
+  }
+
+  .subtitle {
+    font-size: 0.85rem;
+    color: #a0aab8;
+    text-align: center;
+    margin-bottom: 28px;
+    font-family: 'Calibri', sans-serif;
+  }
+
+  .main-layout {
+    display: flex;
+    gap: 28px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 900px;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    flex: 0 0 auto;
+  }
+
+  canvas {
+    display: block;
+    border-radius: 12px;
+    background: #1a2a4a;
+    box-shadow: 0 4px 32px rgba(0,0,0,0.5);
+  }
+
+  .panel {
+    flex: 1 1 260px;
+    min-width: 220px;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .status-box {
+    background: #1a2a4a;
+    border-radius: 10px;
+    padding: 16px;
+    border-left: 3px solid #e8a33d;
+  }
+
+  .status-box h3 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #e8a33d;
+    margin-bottom: 8px;
+    font-family: 'Calibri', sans-serif;
+  }
+
+  .step-text {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: #d8d0c0;
+    font-family: 'Calibri', sans-serif;
+    min-height: 72px;
+  }
+
+  .legend {
+    background: #1a2a4a;
+    border-radius: 10px;
+    padding: 16px;
+  }
+
+  .legend h3 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #2d8b92;
+    margin-bottom: 10px;
+    font-family: 'Calibri', sans-serif;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 7px;
+    font-size: 0.82rem;
+    font-family: 'Calibri', sans-serif;
+    color: #c8c0b0;
+  }
+
+  .legend-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,0.2);
+  }
+
+  .legend-dot.uncolored { background: #334466; border-color: #556688; }
+  .legend-dot.in-class  { background: #e8a33d; border-color: #f0c060; }
+  .legend-dot.blocked   { background: #8b2020; border-color: #cc4444; }
+
+  .color-classes {
+    background: #1a2a4a;
+    border-radius: 10px;
+    padding: 16px;
+  }
+
+  .color-classes h3 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #a0aab8;
+    margin-bottom: 10px;
+    font-family: 'Calibri', sans-serif;
+  }
+
+  .class-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+    font-family: 'Calibri', sans-serif;
+    color: #c0b8a8;
+  }
+
+  .class-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-family: 'Calibri', sans-serif;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+
+  #btn-prev { background: #334466; color: #a0b0c0; }
+  #btn-prev:hover { background: #445577; color: #d0e0f0; }
+  #btn-next { background: #e8a33d; color: #0f1b3d; }
+  #btn-next:hover { background: #f0b84a; }
+  #btn-reset { background: #2d8b92; color: #f7f5f0; }
+  #btn-reset:hover { background: #3a9ea6; }
+  #btn-auto { background: #1a2a4a; color: #a0b0c0; border: 1px solid #2d8b92; }
+  #btn-auto:hover { background: #223355; }
+  #btn-auto.playing { color: #e8a33d; border-color: #e8a33d; }
+
+  .step-counter {
+    text-align: center;
+    font-size: 0.78rem;
+    color: #556688;
+    font-family: 'Calibri', sans-serif;
+    margin-top: 6px;
+  }
+
+  .block-count-label {
+    pointer-events: none;
+  }
+
+  .algo-note {
+    background: #111d35;
+    border: 1px solid #2d8b92;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 0.78rem;
+    font-family: 'Calibri', sans-serif;
+    color: #88a0b8;
+    line-height: 1.5;
+    max-width: 900px;
+    text-align: center;
+    margin-top: 12px;
+  }
+
+  .algo-note strong { color: #2d8b92; }
+</style>
+</head>
+<body>
+
+<h1>RLF: Building Color Classes Step by Step</h1>
+<p class="subtitle">Recursive Largest First on a crown graph (6 vertices) — hover over vertices to see block counts</p>
+
+<div class="main-layout">
+  <div class="canvas-wrap">
+    <canvas id="c" width="420" height="380"></canvas>
+    <div class="step-counter" id="step-counter">Step 0 of 0</div>
+  </div>
+
+  <div class="panel">
+    <div class="status-box">
+      <h3>What's happening</h3>
+      <div class="step-text" id="step-text">Press Next to begin.</div>
+    </div>
+
+    <div class="legend">
+      <h3>Legend</h3>
+      <div class="legend-item"><div class="legend-dot uncolored"></div>Uncolored — eligible for current class</div>
+      <div class="legend-item"><div class="legend-dot in-class"></div>In current class (same color)</div>
+      <div class="legend-item"><div class="legend-dot blocked"></div>Blocked — adjacent to current class</div>
+    </div>
+
+    <div class="color-classes">
+      <h3>Color classes so far</h3>
+      <div id="class-list"><em style="color:#556688;font-size:0.8rem">None yet</em></div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="btn-prev">← Prev</button>
+  <button id="btn-next">Next →</button>
+  <button id="btn-reset">Reset</button>
+  <button id="btn-auto">▶ Auto</button>
+</div>
+
+<div class="algo-note">
+  <strong>Block-counting rule:</strong> At each step, RLF picks the uncolored vertex that will block the most other vertices from joining the current class.
+  Numbers on vertices show their current block count. RLF always picks the vertex with the <strong>highest block count</strong> — packing the class as tightly as possible.
+</div>
+
+<script>
+// Crown graph K_{3,3}: vertices 0,1,2 (top) and 3,4,5 (bottom)
+// Edges: each top connects to each bottom EXCEPT its "partner"
+// 0-3 is NOT an edge, 1-4 NOT an edge, 2-5 NOT an edge
+// So edges: 0-4, 0-5, 1-3, 1-5, 2-3, 2-4
+const N = 6;
+const edges = [[0,4],[0,5],[1,3],[1,5],[2,3],[2,4]];
+
+const adj = Array.from({length:N}, () => []);
+edges.forEach(([u,v]) => { adj[u].push(v); adj[v].push(u); });
+
+// Layout: hexagon positions
+const W = 420, H = 380;
+const cx = W/2, cy = H/2 - 10;
+const R = 140;
+const pos = Array.from({length:N}, (_,i) => {
+  const angle = (i * 2 * Math.PI / N) - Math.PI/2;
+  return { x: cx + R * Math.cos(angle), y: cy + R * Math.sin(angle) };
+});
+
+const VERTEX_R = 22;
+const COLORS = ['#e8a33d','#2d8b92','#bb6ec4','#e87070','#6ec47a','#7090e8'];
+const COLOR_NAMES = ['Amber','Teal','Purple','Red','Green','Blue'];
+
+// Pre-compute RLF steps
+function computeRLF() {
+  const steps = [];
+  const colored = new Array(N).fill(-1); // color index
+  let colorIdx = 0;
+
+  const addStep = (desc, state) => {
+    steps.push({ desc, ...JSON.parse(JSON.stringify(state)) });
+  };
+
+  const state = {
+    colored: [...colored],
+    currentClass: [],   // vertices in current IS
+    blocked: [],        // vertices blocked from current class
+    uncolored: Array.from({length:N},(_,i)=>i),
+    blockCount: new Array(N).fill(0),
+    colorIdx: 0,
+    completedClasses: [], // [{color, vertices}]
+    phase: 'new-class'   // 'new-class' | 'extend' | 'close'
+  };
+
+  // Step 0 — initial
+  addStep('We start with all 6 vertices uncolored. RLF will build one color class (independent set) at a time.', state);
+
+  let globalColored = new Array(N).fill(-1);
+
+  while (state.uncolored.length > 0) {
+    // New color class
+    state.currentClass = [];
+    state.blocked = [];
+    state.blockCount = new Array(N).fill(0);
+    state.phase = 'new-class';
+
+    addStep(`Starting color class #${state.colorIdx + 1} (${COLOR_NAMES[state.colorIdx % COLOR_NAMES.length]}). Choose the seed vertex: the uncolored vertex with the highest degree.`, state);
+
+    // Seed: highest degree among uncolored
+    const uncolSet = new Set(state.uncolored);
+    let seed = -1, bestDeg = -1;
+    state.uncolored.forEach(v => {
+      const deg = adj[v].filter(u => uncolSet.has(u)).length;
+      if (deg > bestDeg || (deg === bestDeg && v < seed)) { bestDeg = deg; seed = v; }
+    });
+
+    // Add seed
+    state.currentClass.push(seed);
+    state.uncolored = state.uncolored.filter(v => v !== seed);
+    // Update blocked and block counts
+    adj[seed].forEach(nb => {
+      if (uncolSet.has(nb) && !state.currentClass.includes(nb) && !state.blocked.includes(nb)) {
+        state.blocked.push(nb);
+        adj[nb].forEach(nb2 => {
+          if (uncolSet.has(nb2) && !state.currentClass.includes(nb2) && !state.blocked.includes(nb2)) {
+            state.blockCount[nb2]++;
+          }
+        });
+      }
+    });
+    // Remove seed from uncolored in state
+    state.uncolored = [...state.uncolored.filter(v => v !== seed)];
+    const uncolAfterSeed = new Set(state.uncolored.filter(v => !state.currentClass.includes(v) && !state.blocked.includes(v)));
+
+    addStep(`Seed vertex ${seed} added to class #${state.colorIdx+1}. Its neighbors are now <strong>blocked</strong> (shown in red). Numbers show how many blocked vertices each eligible vertex would additionally block — the block count.`, state);
+
+    // Extend class
+    while (true) {
+      const eligible = state.uncolored.filter(v => !state.currentClass.includes(v) && !state.blocked.includes(v));
+      if (eligible.length === 0) break;
+
+      // Pick vertex with max block count, tie-break by index
+      let best = -1, bestBC = -1;
+      eligible.forEach(v => {
+        if (state.blockCount[v] > bestBC || (state.blockCount[v] === bestBC && (best === -1 || v < best))) {
+          bestBC = state.blockCount[v]; best = v;
+        }
+      });
+
+      state.phase = 'extend';
+      addStep(`Eligible vertices: [${eligible.join(', ')}]. Block counts: ${eligible.map(v=>`${v}→${state.blockCount[v]}`).join(', ')}. Pick vertex <strong>${best}</strong> (block count = ${bestBC}) — it blocks the most new vertices.`, state);
+
+      // Add best to class
+      state.currentClass.push(best);
+      state.uncolored = state.uncolored.filter(v => v !== best);
+
+      // Update blocked
+      const prevBlocked = new Set(state.blocked);
+      adj[best].forEach(nb => {
+        if (!state.currentClass.includes(nb) && !state.blocked.includes(nb)) {
+          const uncolNow = new Set(state.uncolored.filter(v => !state.currentClass.includes(v)));
+          if (uncolNow.has(nb)) {
+            state.blocked.push(nb);
+            adj[nb].forEach(nb2 => {
+              if (!state.currentClass.includes(nb2) && !state.blocked.includes(nb2)) {
+                const uncolNow2 = new Set(state.uncolored.filter(v => !state.currentClass.includes(v)));
+                if (uncolNow2.has(nb2)) state.blockCount[nb2]++;
+              }
+            });
+          }
+        }
+      });
+
+      addStep(`Vertex ${best} added to class #${state.colorIdx+1}. Its neighbors join the blocked set. Updated block counts for remaining eligible vertices.`, state);
+    }
+
+    // Close class
+    state.phase = 'close';
+    state.completedClasses.push({ color: state.colorIdx, vertices: [...state.currentClass] });
+    state.currentClass.forEach(v => { globalColored[v] = state.colorIdx; });
+    state.colored = [...globalColored];
+    const classVertices = state.completedClasses[state.completedClasses.length-1].vertices;
+    addStep(`Color class #${state.colorIdx+1} complete: vertices {${classVertices.join(', ')}} all get ${COLOR_NAMES[state.colorIdx % COLOR_NAMES.length]}. No two are adjacent — valid independent set! Moving blocked vertices back to uncolored pool for next class.`, { ...state, currentClass: [], blocked: [] });
+
+    state.colorIdx++;
+    state.currentClass = [];
+    state.blocked = [];
+  }
+
+  addStep(`Done! ${state.colorIdx} color${state.colorIdx>1?'s':''} used. All ${N} vertices colored with no two adjacent vertices sharing a color. RLF found a valid coloring.`, state);
+
+  return steps;
+}
+
+const steps = computeRLF();
+let currentStep = 0;
+let autoTimer = null;
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function drawGraph(step) {
+  const s = steps[step];
+  ctx.clearRect(0, 0, W, H);
+
+  // Background gradient hint
+  ctx.fillStyle = '#1a2a4a';
+  ctx.fillRect(0, 0, W, H);
+
+  // Draw edges
+  edges.forEach(([u,v]) => {
+    const pu = pos[u], pv = pos[v];
+    ctx.beginPath();
+    ctx.moveTo(pu.x, pu.y);
+    ctx.lineTo(pv.x, pv.y);
+    ctx.strokeStyle = '#2a3f60';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Draw vertices
+  for (let v = 0; v < N; v++) {
+    const p = pos[v];
+    let fillColor, strokeColor, labelColor = '#f7f5f0';
+
+    const inClass = s.currentClass && s.currentClass.includes(v);
+    const isBlocked = s.blocked && s.blocked.includes(v);
+    const coloredWith = s.colored[v];
+
+    if (inClass) {
+      // Currently being built — highlight with current color
+      fillColor = COLORS[s.colorIdx % COLORS.length];
+      strokeColor = '#ffffff';
+    } else if (isBlocked) {
+      fillColor = '#6b1a1a';
+      strokeColor = '#cc4444';
+      labelColor = '#ff9999';
+    } else if (coloredWith >= 0) {
+      fillColor = COLORS[coloredWith % COLORS.length];
+      strokeColor = 'rgba(255,255,255,0.3)';
+    } else {
+      fillColor = '#1e3050';
+      strokeColor = '#3a5070';
+      labelColor = '#7090b0';
+    }
+
+    // Glow for in-class
+    if (inClass) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, VERTEX_R + 8, 0, Math.PI*2);
+      ctx.fillStyle = COLORS[s.colorIdx % COLORS.length] + '33';
+      ctx.fill();
+    }
+
+    // Circle
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, VERTEX_R, 0, Math.PI*2);
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = inClass ? 2.5 : 1.5;
+    ctx.stroke();
+
+    // Vertex label
+    ctx.fillStyle = labelColor;
+    ctx.font = `bold 13px Calibri`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(v.toString(), p.x, p.y);
+
+    // Block count badge (only for eligible uncolored vertices when class is being built)
+    const isEligible = !inClass && !isBlocked && coloredWith < 0 &&
+                       s.currentClass && s.currentClass.length > 0 &&
+                       s.phase !== 'close';
+    if (isEligible && s.blockCount[v] !== undefined) {
+      const bx = p.x + VERTEX_R * 0.7, by = p.y - VERTEX_R * 0.7;
+      ctx.beginPath();
+      ctx.arc(bx, by, 10, 0, Math.PI*2);
+      ctx.fillStyle = s.blockCount[v] > 0 ? '#e8a33d' : '#2d8b92';
+      ctx.fill();
+      ctx.fillStyle = '#0f1b3d';
+      ctx.font = 'bold 9px Calibri';
+      ctx.fillText(s.blockCount[v].toString(), bx, by);
+    }
+  }
+
+  // Vertex index labels outside
+  for (let v = 0; v < N; v++) {
+    const p = pos[v];
+    const dx = p.x - cx, dy = p.y - cy;
+    const len = Math.sqrt(dx*dx+dy*dy);
+    const lx = p.x + (dx/len) * (VERTEX_R + 14);
+    const ly = p.y + (dy/len) * (VERTEX_R + 14);
+    ctx.fillStyle = '#445566';
+    ctx.font = '10px Calibri';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // small vertex number hint is already in circle, skip external
+  }
+}
+
+function renderClassList(step) {
+  const s = steps[step];
+  const el = document.getElementById('class-list');
+  if (!s.completedClasses || s.completedClasses.length === 0) {
+    el.innerHTML = '<em style="color:#556688;font-size:0.8rem">None yet</em>';
+    return;
+  }
+  el.innerHTML = s.completedClasses.map(cl =>
+    `<div class="class-row">
+      <div class="class-swatch" style="background:${COLORS[cl.color % COLORS.length]}"></div>
+      <span>${COLOR_NAMES[cl.color % COLOR_NAMES.length]}: {${cl.vertices.join(', ')}}</span>
+    </div>`
+  ).join('');
+}
+
+function render() {
+  const s = steps[currentStep];
+  drawGraph(currentStep);
+  document.getElementById('step-text').innerHTML = s.desc;
+  document.getElementById('step-counter').textContent = `Step ${currentStep} of ${steps.length - 1}`;
+  renderClassList(currentStep);
+}
+
+document.getElementById('btn-next').onclick = () => {
+  if (currentStep < steps.length - 1) { currentStep++; render(); }
+};
+document.getElementById('btn-prev').onclick = () => {
+  if (currentStep > 0) { currentStep--; render(); }
+};
+document.getElementById('btn-reset').onclick = () => {
+  currentStep = 0;
+  stopAuto();
+  render();
+};
+
+const btnAuto = document.getElementById('btn-auto');
+function stopAuto() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  btnAuto.textContent = '▶ Auto';
+  btnAuto.classList.remove('playing');
+}
+btnAuto.onclick = () => {
+  if (autoTimer) {
+    stopAuto();
+  } else {
+    btnAuto.textContent = '⏸ Pause';
+    btnAuto.classList.add('playing');
+    autoTimer = setInterval(() => {
+      if (currentStep < steps.length - 1) { currentStep++; render(); }
+      else stopAuto();
+    }, 1800);
+  }
+};
+
+render();
+</script>
+</body>
+</html>
